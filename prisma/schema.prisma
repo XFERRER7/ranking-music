@@ -1,0 +1,70 @@
+// Ranking das guias — Felipe & Rodrigo, "No Sentimento em Brasília"
+// Prisma 7: a URL do banco fica em prisma.config.ts (DATABASE_URL).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Uma das 17 guias do álbum.
+model Song {
+  id         Int      @id @default(autoincrement())
+  slug       String   @unique
+  title      String
+  /// Número da guia (ordem de divulgação, de 1 a 17).
+  guiaNumber Int      @unique
+  /// ID do vídeo no YouTube (ex.: "KCEDdVHJmXw"). Se vazio, o botão "Ouvir" abre a busca do YouTube.
+  youtubeId  String?
+  /// Preenchido quando a versão ao vivo já saiu (ex.: "Vol. 1").
+  releasedIn String?
+  /// Esconde a música do ranking sem apagar votos antigos.
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  entries RankingEntry[]
+}
+
+/// O ranking de uma pessoa.
+model Ranking {
+  id            String   @id @default(cuid())
+  /// Código curto usado na URL de compartilhamento (/r/{slug}).
+  slug          String   @unique
+  name          String
+  /// Hash do token que permite editar o ranking (o token fica só no navegador de quem criou).
+  editTokenHash String
+  /// Hash do IP (com sal) para limitar abuso. Nunca guardamos o IP puro.
+  ipHash        String?
+  /// Moderação: escondido do feed e do ranking geral.
+  hidden        Boolean  @default(false)
+  /// Quem convidou (quando a pessoa chegou pelo link de "compare comigo").
+  invitedById   String?
+  invitedBy     Ranking? @relation("Invites", fields: [invitedById], references: [id], onDelete: SetNull)
+  invites       Ranking[] @relation("Invites")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  entries RankingEntry[]
+
+  @@index([createdAt])
+  @@index([ipHash, createdAt])
+  @@index([invitedById])
+}
+
+/// Posição de uma música dentro de um ranking (1 = favorita).
+model RankingEntry {
+  rankingId String
+  songId    Int
+  position  Int
+
+  ranking Ranking @relation(fields: [rankingId], references: [id], onDelete: Cascade)
+  song    Song    @relation(fields: [songId], references: [id], onDelete: Cascade)
+
+  @@id([rankingId, songId])
+  @@unique([rankingId, position])
+  @@index([songId, position])
+}
